@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#d9efff">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Pup Time · Tyler’s Stopwatch & Timer</title>
+<link rel="stylesheet" href="pup-time.css?v=1">
+<link rel="stylesheet" href="game-menu.css">
+</head>
+<body>
+<a id="game-menu-link" href="index.html" aria-label="Back to Tyler’s Game Shelf">← Menu</a>
+<main class="app">
+  <header class="hero">
+    <img class="hero-art" src="pup-time-background.webp" alt="Skye and Chase cheering in Adventure Bay" width="1672" height="940" fetchpriority="high">
+    <div class="hero-copy"><p class="eyebrow">TYLER’S TIME ADVENTURES</p><h1>Pup Time!</h1><p class="hero-sub">Ready, set, rescue!</p></div>
+  </header>
+  <section class="controller" aria-label="Stopwatch and timer controller">
+    <div class="switcher" role="tablist" aria-label="Choose a clock">
+      <button type="button" role="tab" id="stopwatchTab" aria-selected="true" aria-controls="clockPanel" tabindex="0" data-mode="stopwatch"><span>⏱ Stopwatch</span><small id="stopwatchBadge">Count up</small></button>
+      <button type="button" role="tab" id="timerTab" aria-selected="false" aria-controls="clockPanel" tabindex="-1" data-mode="timer"><span>⏳ Timer</span><small id="timerBadge">Count down</small></button>
+    </div>
+    <div id="clockPanel" role="tabpanel" aria-labelledby="stopwatchTab">
+      <div class="clock-top"><h2 id="clockTitle">Chase’s stopwatch</h2><button type="button" id="soundBtn" class="sound" aria-pressed="true">🔊 Sound on</button></div>
+      <p id="mission" class="mission">Count up to your target.</p>
+      <div id="clock" class="clock" role="timer" aria-live="off" aria-label="00 hours, 00 minutes, 00 seconds, 00 hundredths">
+        <div><span id="hours">00</span><small>HOURS</small></div><b aria-hidden="true">:</b>
+        <div><span id="minutes">00</span><small>MINUTES</small></div><b aria-hidden="true">:</b>
+        <div><span id="seconds">00</span><small>SECONDS</small></div><b aria-hidden="true">:</b>
+        <div><span id="hundredths">00</span><small>HUNDREDTHS</small></div>
+      </div>
+      <div class="mission-track" aria-hidden="true"><div id="progress"></div></div>
+      <p id="clockStatus" class="clock-status" role="status" aria-live="polite">Ready for a time adventure!</p>
+      <div class="main-buttons"><button type="button" id="startBtn" class="primary">▶ Start</button><button type="button" id="resetBtn" class="secondary">↺ Reset</button></div>
+      <div class="setup">
+        <div class="setup-title"><h3 id="setTitle">Set your target</h3><label id="goalOption" class="goal-toggle"><input id="goalEnabled" type="checkbox" checked> Stop at target</label></div>
+        <fieldset id="timeFields"><legend class="sr-only" id="timeLegend">Stopwatch target time</legend><div class="time-inputs">
+          <label>Hours<input id="setHours" type="number" inputmode="numeric" min="0" max="99" step="1" value="0"></label><span>:</span>
+          <label>Minutes<input id="setMinutes" type="number" inputmode="numeric" min="0" max="59" step="1" value="0"></label><span>:</span>
+          <label>Seconds<input id="setSeconds" type="number" inputmode="numeric" min="0" max="59" step="1" value="10"></label><span>:</span>
+          <label>Hundredths<input id="setHundredths" type="number" inputmode="numeric" min="0" max="99" step="1" value="0"></label>
+        </div></fieldset>
+        <div class="presets" aria-label="Quick times"><button type="button" data-seconds="10">10 sec</button><button type="button" data-seconds="30">30 sec</button><button type="button" data-seconds="60">1 min</button><button type="button" data-seconds="300">5 min</button><button type="button" data-seconds="600">10 min</button><button type="button" data-seconds="3600">1 hour</button></div>
+        <button type="button" id="addMinuteBtn" class="add-minute" hidden>＋ Add 1 minute</button>
+        <p id="setupHelp" class="setup-help">Pause to change the time. Changing it resets this clock.</p>
+      </div>
+    </div>
+  </section>
+  <footer>Made for Tyler, with Skye & Chase. <span>Keep this page open for the celebration and sound.</span></footer>
+</main>
+<dialog id="celebration" aria-labelledby="celebrateTitle" aria-describedby="celebrateMessage">
+  <div class="party-art"><img src="pup-time-background.webp" alt="Skye and Chase celebrate your completed time adventure" width="1672" height="940"><span aria-hidden="true" class="party-star">⭐</span></div>
+  <div class="party-copy"><p class="eyebrow">MISSION COMPLETE!</p><h2 id="celebrateTitle">PAW-some, Tyler!</h2><p id="celebrateMessage">You reached your target!</p><div class="finish-time" id="finishTime">00:00:10:00</div><div class="party-actions"><button type="button" id="againBtn" class="primary">▶ Play again</button><button type="button" id="doneBtn" class="secondary">All done ✓</button></div><a href="index.html" class="back-games">← Back to game shelf</a></div>
+<div id="confetti" aria-hidden="true"></div>
+</dialog>
+<script src="pup-time-core.js?v=1"></script><script src="pup-time.js?v=1"></script><script src="game-menu.js"></script>
+</body>
+</html>

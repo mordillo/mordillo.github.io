@@ -8,6 +8,7 @@
   const clocks = { stopwatch: C.restore(saved.stopwatch, 'stopwatch'), timer: C.restore(saved.timer, 'timer') };
   let mode = saved.mode === 'timer' ? 'timer' : 'stopwatch';
   let sound = saved.sound !== false;
+  let videosEnabled = saved.videosEnabled !== false;
   let audio = null;
   let oscillators = [];
   let celebrationMode = null;
@@ -57,7 +58,7 @@
     return clips[next];
   }
   function preloadCheerVideo() {
-    if (dialog.open) return;
+    if (!videosEnabled || dialog.open) return;
     preparedClip = nextClip();
     if (preparedClip && cheerVideo.getAttribute('src') !== preparedClip.src) {
       cheerVideo.src = preparedClip.src;
@@ -66,6 +67,11 @@
   }
   function chooseCheerVideo() {
     stopCheerVideo();
+    if (!videosEnabled) {
+      selectedClip = null;
+      if (previewing) $('celebrateMessage').textContent = 'PAW-some, Tyler! You did it!';
+      return false;
+    }
     selectedClip = preparedClip && preparedClip.id !== lastClipId ? preparedClip : nextClip();
     preparedClip = null;
     if (!selectedClip) return false;
@@ -100,7 +106,7 @@
   const tabs = [$('stopwatchTab'), $('timerTab')];
   const presets = Array.from(document.querySelectorAll('[data-seconds]'));
   function persist() {
-    try { localStorage.setItem(storageKey, JSON.stringify({ ...clocks, mode, sound, lastCheerId: lastClipId })); } catch (_) {}
+    try { localStorage.setItem(storageKey, JSON.stringify({ ...clocks, mode, sound, videosEnabled, lastCheerId: lastClipId })); } catch (_) {}
   }
   function unlockSound() {
     if (!sound) return;
@@ -162,7 +168,9 @@
     $('setupHelp').textContent = mode === 'stopwatch' && !s.goal ? 'Turn on “Stop at target” to choose a finish time.' : s.running ? 'Pause to change the time.' : 'Changing the time resets this clock.';
     $('soundBtn').textContent = sound ? '🔊 Sound on' : '🔇 Sound off';
     $('soundBtn').setAttribute('aria-pressed', String(sound));
-    $('previewCheerBtn').hidden = !availableClips().length;
+    $('videosEnabled').checked = videosEnabled;
+    $('previewCheerBtn').hidden = videosEnabled && !availableClips().length;
+    $('previewCheerBtn').textContent = videosEnabled ? '🎬 Preview cheers' : '⭐ Preview animation';
     $('previewCheerBtn').disabled = clocks.timer.running || clocks.stopwatch.running;
     $('progress').parentElement.hidden = mode === 'stopwatch' && !s.goal;
     for (const name of ['stopwatch', 'timer']) {
@@ -241,7 +249,7 @@
     $('celebrateTitle').textContent = preview ? 'Skye & Chase cheer for Tyler!' : 'PAW-some, Tyler!';
     dialog.querySelector('.party-copy .eyebrow').textContent = preview ? 'CHEER TIME!' : 'MISSION COMPLETE!';
     $('finishTime').hidden = preview;
-    $('againBtn').textContent = preview ? 'Another cheer ▶' : '▶ Play again';
+    $('againBtn').textContent = preview ? (videosEnabled ? 'Another cheer ▶' : '↺ Replay animation') : '▶ Play again';
     $('doneBtn').textContent = preview ? 'Back to clocks' : 'All done ✓';
   }
   $('previewCheerBtn').addEventListener('click', () => {
@@ -287,6 +295,15 @@
     C.setDuration(clocks[mode], Number(button.dataset.seconds) * 1000); syncFields(); controls(); draw(Date.now()); persist();
   }));
   $('addMinuteBtn').addEventListener('click', () => { C.addMinute(clocks.timer, Date.now()); syncFields(); controls(); draw(Date.now()); persist(); });
+  $('videosEnabled').addEventListener('change', () => {
+    videosEnabled = $('videosEnabled').checked;
+    if (videosEnabled) preloadCheerVideo();
+    else {
+      stopCheerVideo(); selectedClip = null; preparedClip = null;
+      cheerVideo.removeAttribute('src'); cheerVideo.load();
+    }
+    controls(); persist();
+  });
   $('soundBtn').addEventListener('click', () => { sound = !sound; if (sound) unlockSound(); else stopSound(); controls(); persist(); });
   tabs.forEach(tab => {
     tab.addEventListener('click', () => selectMode(tab.dataset.mode));

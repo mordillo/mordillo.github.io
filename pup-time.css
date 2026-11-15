@@ -7,3 +7,5 @@
 .replay-cheer{display:block;margin:12px auto 0;border:1px solid #ccdeee;border-radius:12px;padding:12px 18px;min-height:48px;background:#eef6ff;color:#16447a;font-weight:800}
 
 .preview-cheer{display:block;width:100%;min-height:48px;margin-top:12px;padding:10px 16px;border:1px solid #d4e4f5;border-radius:12px;background:#f1f8ff;color:#24598b;font-weight:800}
+
+.video-option{display:flex;align-items:center;gap:12px;margin-top:16px;padding:12px;border:1px solid #d4e4f5;border-radius:12px;background:#f8fbff;cursor:pointer;font-weight:800}.video-option input{width:24px;height:24px;flex-shrink:0;accent-color:var(--accent)}.video-option small{display:block;font-weight:500;font-size:.78rem;color:#59718f;margin-top:3px}

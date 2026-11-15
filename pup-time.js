@@ -13,12 +13,94 @@
   let celebrationMode = null;
   const celebrations = [];
   const dialog = $('celebration');
+  const cheerVideo = $('cheerVideo');
+  let selectedClip = null;
+  let lastClipId = typeof saved.lastCheerId === 'string' ? saved.lastCheerId : null;
+  let preparedClip = null;
+  let previewing = false;
+  let videoVersion = 0;
+  function stopCheerVideo() {
+    videoVersion += 1;
+    cheerVideo.pause();
+    try { if (cheerVideo.readyState) cheerVideo.currentTime = 0; } catch (_) {}
+    cheerVideo.hidden = true;
+    $('replayCheer').hidden = true;
+    dialog.querySelector('.party-art img').hidden = false;
+    dialog.querySelector('.party-star').hidden = false;
+  }
+  function playCheerVideo() {
+    if (!selectedClip || !dialog.open) return false;
+    const version = ++videoVersion;
+    cheerVideo.muted = !sound;
+    cheerVideo.hidden = false;
+    dialog.querySelector('.party-art img').hidden = true;
+    dialog.querySelector('.party-star').hidden = true;
+    const blocked = () => {
+      if (version !== videoVersion || !dialog.open) return;
+      $('replayCheer').hidden = false;
+      $('replayCheer').textContent = '▶ Hear the pups';
+    };
+    try {
+      const playing = cheerVideo.play();
+      if (playing?.catch) playing.catch(blocked);
+    } catch (_) { blocked(); }
+    return true;
+  }
+  function availableClips() {
+    return (window.PupCheerClips || []).filter(clip => typeof clip.src === 'string' && clip.src.length);
+  }
+  function nextClip() {
+    const clips = availableClips();
+    if (!clips.length) return null;
+    const previous = clips.findIndex(clip => clip.id === lastClipId);
+    const next = previous < 0 ? Math.floor(Math.random() * clips.length) : (previous + 1) % clips.length;
+    return clips[next];
+  }
+  function preloadCheerVideo() {
+    if (dialog.open) return;
+    preparedClip = nextClip();
+    if (preparedClip && cheerVideo.getAttribute('src') !== preparedClip.src) {
+      cheerVideo.src = preparedClip.src;
+      cheerVideo.load();
+    }
+  }
+  function chooseCheerVideo() {
+    stopCheerVideo();
+    selectedClip = preparedClip && preparedClip.id !== lastClipId ? preparedClip : nextClip();
+    preparedClip = null;
+    if (!selectedClip) return false;
+    lastClipId = selectedClip.id;
+    persist();
+    if (cheerVideo.getAttribute('src') !== selectedClip.src) {
+      cheerVideo.src = selectedClip.src;
+      cheerVideo.load();
+    }
+    $('celebrateMessage').textContent = selectedClip.lines;
+    return playCheerVideo();
+  }
+  $('replayCheer').addEventListener('click', () => {
+    try { cheerVideo.currentTime = 0; } catch (_) {}
+    $('replayCheer').hidden = true;
+    playCheerVideo();
+  });
+  cheerVideo.addEventListener('ended', () => {
+    if (!dialog.open || !selectedClip) return;
+    $('replayCheer').textContent = '↺ Replay the cheer';
+    $('replayCheer').hidden = false;
+  });
+  cheerVideo.addEventListener('error', () => {
+    if (!dialog.open || !selectedClip) return;
+    stopCheerVideo();
+    selectedClip = null;
+    $('celebrateMessage').textContent = 'PAW-some, Tyler! You did it!';
+    cheerSound();
+  });
   const fields = ['setHours', 'setMinutes', 'setSeconds', 'setHundredths'].map($);
   const digits = ['hours', 'minutes', 'seconds', 'hundredths'].map($);
   const tabs = [$('stopwatchTab'), $('timerTab')];
   const presets = Array.from(document.querySelectorAll('[data-seconds]'));
   function persist() {
-    try { localStorage.setItem(storageKey, JSON.stringify({ ...clocks, mode, sound })); } catch (_) {}
+    try { localStorage.setItem(storageKey, JSON.stringify({ ...clocks, mode, sound, lastCheerId: lastClipId })); } catch (_) {}
   }
   function unlockSound() {
     if (!sound) return;
@@ -80,6 +162,8 @@
     $('setupHelp').textContent = mode === 'stopwatch' && !s.goal ? 'Turn on “Stop at target” to choose a finish time.' : s.running ? 'Pause to change the time.' : 'Changing the time resets this clock.';
     $('soundBtn').textContent = sound ? '🔊 Sound on' : '🔇 Sound off';
     $('soundBtn').setAttribute('aria-pressed', String(sound));
+    $('previewCheerBtn').hidden = !availableClips().length;
+    $('previewCheerBtn').disabled = clocks.timer.running || clocks.stopwatch.running;
     $('progress').parentElement.hidden = mode === 'stopwatch' && !s.goal;
     for (const name of ['stopwatch', 'timer']) {
       $(name + 'Badge').textContent = clocks[name].running ? '● Running' : clocks[name].finished ? '✓ Finished' : name === 'timer' ? 'Count down' : 'Count up';
@@ -113,6 +197,7 @@
   function start() {
     const s = clocks[mode];
     unlockSound();
+    if (!s.running) preloadCheerVideo();
     if (s.running) {
       const now = Date.now();
       if (C.tick(s, now)) celebrations.push(mode); else C.pause(s, now);
@@ -140,6 +225,8 @@
   }
   function showNextCelebration() {
     if (dialog.open || document.hidden || !celebrations.length) return;
+    previewing = false;
+    setCelebrationLabels(false);
     celebrationMode = celebrations.shift();
     selectMode(celebrationMode);
     const s = clocks[celebrationMode];
@@ -147,11 +234,34 @@
     $('finishTime').textContent = C.format(s.value).join(':');
     confetti();
     if (dialog.showModal) dialog.showModal(); else dialog.setAttribute('open', '');
-    cheerSound();
+    if (!chooseCheerVideo()) cheerSound();
     $('againBtn').focus();
   }
+  function setCelebrationLabels(preview) {
+    $('celebrateTitle').textContent = preview ? 'Skye & Chase cheer for Tyler!' : 'PAW-some, Tyler!';
+    dialog.querySelector('.party-copy .eyebrow').textContent = preview ? 'CHEER TIME!' : 'MISSION COMPLETE!';
+    $('finishTime').hidden = preview;
+    $('againBtn').textContent = preview ? 'Another cheer ▶' : '▶ Play again';
+    $('doneBtn').textContent = preview ? 'Back to clocks' : 'All done ✓';
+  }
+  $('previewCheerBtn').addEventListener('click', () => {
+    if (clocks.timer.running || clocks.stopwatch.running) return;
+    previewing = true; celebrationMode = null;
+    setCelebrationLabels(true); confetti(); unlockSound();
+    if (dialog.showModal) dialog.showModal(); else dialog.setAttribute('open', '');
+    if (!chooseCheerVideo()) cheerSound();
+    $('againBtn').focus();
+  });
   function closeCelebration(replay) {
+    if (previewing && replay) {
+      stopSound();
+      if (!chooseCheerVideo()) cheerSound();
+      return;
+    }
+    previewing = false;
+    setCelebrationLabels(false);
     const completed = celebrationMode;
+    stopCheerVideo(); selectedClip = null;
     if (dialog.close) dialog.close(); else dialog.removeAttribute('open');
     $('confetti').replaceChildren(); stopSound(); celebrationMode = null;
     if (replay && completed) {
@@ -192,12 +302,12 @@
   dialog.addEventListener('cancel', event => { event.preventDefault(); closeCelebration(false); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { check(Date.now()); controls(); draw(Date.now()); } });
   window.addEventListener('pageshow', () => { check(Date.now()); controls(); draw(Date.now()); });
-  window.addEventListener('pagehide', stopSound);
+  window.addEventListener('pagehide', () => { stopSound(); stopCheerVideo(); });
   let lastFrame = 0;
   function frame(now) {
     if (!document.hidden && now - lastFrame >= 15) { const time = Date.now(); check(time); draw(time); lastFrame = now; }
     requestAnimationFrame(frame);
   }
   setInterval(() => { check(Date.now()); }, 250);
-  selectMode(mode); check(Date.now()); requestAnimationFrame(frame);
+  selectMode(mode); preloadCheerVideo(); check(Date.now()); requestAnimationFrame(frame);
 })();

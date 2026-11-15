@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#d9efff">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Pup Time · Tyler’s Stopwatch & Timer</title>
-<link rel="stylesheet" href="pup-time.css?v=1">
+<link rel="stylesheet" href="pup-time.css?v=3">
 <link rel="stylesheet" href="game-menu.css">
 </head>
 <body>
@@ -43,6 +43,7 @@
         </div></fieldset>
         <div class="presets" aria-label="Quick times"><button type="button" data-seconds="10">10 sec</button><button type="button" data-seconds="30">30 sec</button><button type="button" data-seconds="60">1 min</button><button type="button" data-seconds="300">5 min</button><button type="button" data-seconds="600">10 min</button><button type="button" data-seconds="3600">1 hour</button></div>
         <button type="button" id="addMinuteBtn" class="add-minute" hidden>＋ Add 1 minute</button>
+        <button type="button" id="previewCheerBtn" class="preview-cheer" hidden>🎬 Preview cheers</button>
         <p id="setupHelp" class="setup-help">Pause to change the time. Changing it resets this clock.</p>
       </div>
     </div>
@@ -50,10 +51,11 @@
   <footer>Made for Tyler, with Skye & Chase. <span>Keep this page open for the celebration and sound.</span></footer>
 </main>
 <dialog id="celebration" aria-labelledby="celebrateTitle" aria-describedby="celebrateMessage">
-  <div class="party-art"><img src="pup-time-background.webp" alt="Skye and Chase celebrate your completed time adventure" width="1672" height="940"><span aria-hidden="true" class="party-star">⭐</span></div>
+  <div class="party-art"><img src="pup-time-background.webp" alt="Skye and Chase celebrate your completed time adventure" width="1672" height="940"><video id="cheerVideo" playsinline preload="auto" controls hidden aria-label="Skye and Chase cheer for Tyler"></video><span aria-hidden="true" class="party-star">⭐</span></div>
+  <button type="button" id="replayCheer" class="replay-cheer" hidden>▶ Hear the pups</button>
   <div class="party-copy"><p class="eyebrow">MISSION COMPLETE!</p><h2 id="celebrateTitle">PAW-some, Tyler!</h2><p id="celebrateMessage">You reached your target!</p><div class="finish-time" id="finishTime">00:00:10:00</div><div class="party-actions"><button type="button" id="againBtn" class="primary">▶ Play again</button><button type="button" id="doneBtn" class="secondary">All done ✓</button></div><a href="index.html" class="back-games">← Back to game shelf</a></div>
 <div id="confetti" aria-hidden="true"></div>
 </dialog>
-<script src="pup-time-core.js?v=1"></script><script src="pup-time.js?v=1"></script><script src="game-menu.js"></script>
+<script src="pup-time-cheers.js?v=3"></script><script src="pup-time-core.js?v=1"></script><script src="pup-time.js?v=3"></script><script src="game-menu.js"></script>
 </body>
 </html>

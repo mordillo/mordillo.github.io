@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Canyon Run | Tyler's Game Shelf</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+body{margin:0;background:#101216;color:white;font-family:Arial,Helvetica,sans-serif;overflow:hidden;touch-action:none}
+main{height:100vh;height:100dvh;position:relative;overflow:hidden;isolation:isolate;--car:clamp(145dvh,100vw,207dvh);--dash:min(59%,calc(80% - var(--car)*.144));--u:min(.89vw,1.58dvh)}
+canvas,#car{position:absolute;pointer-events:none}canvas{inset:0;width:100%;height:100%}main:before{content:"";position:absolute;inset:calc(var(--dash) + var(--car)*.08) 0 0;background:#101113;z-index:0}canvas{z-index:-1}
+#car{width:max(100vw,var(--car));height:calc(var(--car)*.5628);left:50%;transform:translateX(-50%);top:calc(var(--dash) - var(--car)*.249)}
+header{position:absolute;top:max(14px,env(safe-area-inset-top));left:max(14px,env(safe-area-inset-left));right:max(14px,env(safe-area-inset-right));display:flex;justify-content:space-between;align-items:center}
+button,a{font:inherit;color:inherit;cursor:pointer;touch-action:none;text-decoration:none}
+header>*{background:#101921bc;border:1px solid #ffffff57;box-shadow:0 3px 10px #0002;border-radius:24px;min-height:44px;padding:0 16px;display:flex;align-items:center;gap:8px;font-size:15px;font-weight:700;backdrop-filter:blur(10px)}
+header svg{width:18px;height:18px}
+#cluster{position:absolute;left:50%;top:calc(var(--dash) + var(--car)*.144);transform:translate(-50%,-50%);width:calc(var(--u)*32);height:calc(var(--u)*14);display:flex;align-items:center;flex-direction:column;justify-content:center;font-variant-numeric:tabular-nums;text-shadow:0 2px 8px black}
+#speed{font-size:calc(var(--u)*8.4);line-height:.95;letter-spacing:-.055em;font-weight:800;font-style:italic;padding-right:.07em}
+#mph{font-size:max(11px,calc(var(--u)*1.25));letter-spacing:.24em;font-weight:800;color:#ffad63;margin:.3em 0 .6em}
+#bar{flex-shrink:0;display:flex;gap:1%;width:78%;height:max(4px,calc(var(--u)*.65));transform:skew(-18deg)}
+#bar i{flex:1;background:#525962;border-radius:1px}
+#bar .on{background:#ff9036;box-shadow:0 0 7px #ff790799}
+#bar .on:nth-child(n+26){background:#ff4834}
+#trip{font:700 max(11px,calc(var(--u)*1.17)) monospace;letter-spacing:.1em;margin-top:.6em;color:#c4d2d9}
+.pedal{position:absolute;bottom:max(4%,env(safe-area-inset-bottom));width:clamp(98px,16vw,230px);height:clamp(80px,20vh,185px);border-radius:clamp(16px,2vw,28px);background:linear-gradient(150deg,#45494c,#191b1e 55%,#282b2f);border:2px solid #838486;box-shadow:0 7px 0 #0a0b0d,0 10px 22px #000b,inset 0 2px 3px #fff4;display:flex;flex-direction:column;align-items:center;justify-content:space-evenly;font-weight:900;letter-spacing:.07em;font-size:clamp(17px,2.4vw,34px);padding:5px;overflow:hidden}
+.pedal:before,.pedal:after{content:'';width:77%;height:20%;background:repeating-linear-gradient(#090b0e 0 4px,#555 5px,#292b2e 6px 10px);border-radius:5px}
+.pedal span{display:flex;align-items:center;justify-content:center;gap:.38em;color:var(--c);text-shadow:0 0 14px color-mix(in srgb,var(--c) 35%,transparent)}
+#brake{left:max(5%,env(safe-area-inset-left));--c:#ff8176}
+#gas{right:max(5%,env(safe-area-inset-right));--c:#73f4ae}
+.pedal.down{transform:translateY(5px) scale(.98);border-color:var(--c);box-shadow:0 1px 0 #000,inset 0 0 24px #0009,0 0 18px #fff2}
+#hint{position:absolute;left:50%;top:14%;transform:translateX(-50%);border-radius:24px;padding:10px 17px;background:#12202cc4;font-weight:bold;font-size:clamp(13px,1.6vw,20px);white-space:nowrap;pointer-events:none;transition:opacity .3s}
+@media(orientation:portrait){main{--car:max(195vw,120dvh);--dash:min(52%,calc(75% - var(--car)*.144));--u:1.54vw}.pedal{width:32vw;height:15%;bottom:max(3%,env(safe-area-inset-bottom))}}
+@media(max-height:480px){header{top:max(6px,env(safe-area-inset-top))}header>*{min-height:38px;font-size:13px}#hint{top:5%}.pedal{height:24%}#trip{font-size:10px}}
+</style></head>
+<body><main>
+<canvas aria-label="Driver's view of a desert highway"></canvas>
+<img id="car" alt="" src="canyon-cockpit.webp" draggable="false">
+<header><a href="index.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M21 12H3M11 4l-8 8 8 8"/></svg>Menu</a><button id="reset">↻ Reset</button></header>
+<div id="hint">Hold GAS to drive</div>
+<div id="cluster"><output id="speed" aria-live="off">0</output><div id="mph">MPH</div><div id="bar"></div><div id="trip">0.00 MI</div></div>
+<button id="brake" class="pedal"><span>BRAKE</span></button><button id="gas" class="pedal"><span>GAS</span></button>
+</main><script>
+const $=id=>document.getElementById(id),canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d'),scene=new Image();
+const bars=Array.from({length:30},()=>$('bar').appendChild(document.createElement('i')));
+let mph=0,miles=0,travel=0,previous=0,w,h,dirty=true;
+const held=new Map();
+function sync(){for(const id of ['gas','brake'])$(id).classList.toggle('down',[...held.values()].includes(id))}
+function release(){held.clear();sync();previous=0}
+for(const id of ['gas','brake']){
+ const p=$(id);
+ p.oncontextmenu=e=>e.preventDefault();
+ p.onpointerdown=e=>{if(e.button!==0)return;e.preventDefault();p.setPointerCapture(e.pointerId);held.set(e.pointerId,id);sync()};
+ p.onpointerup=p.onpointercancel=p.onlostpointercapture=e=>{held.delete(e.pointerId);sync()};
+}
+const keys={ArrowUp:'gas',KeyW:'gas',ArrowDown:'brake',KeyS:'brake',Space:'brake'};
+window.onkeydown=e=>{if(keys[e.code]){e.preventDefault();held.set(e.code,keys[e.code]);sync()}};
+window.onkeyup=e=>{held.delete(e.code);sync()};
+window.onblur=window.onpagehide=document.onvisibilitychange=release;
+$('reset').onclick=()=>{release();mph=miles=travel=0;dirty=true};
+function resize(){const scale=Math.min(devicePixelRatio||1,1.8,1900/Math.max(canvas.clientWidth,canvas.clientHeight));w=canvas.width=Math.round(canvas.clientWidth*scale);h=canvas.height=Math.round(canvas.clientHeight*scale);dirty=true}
+new ResizeObserver(resize).observe(canvas);resize();
+scene.onload=()=>dirty=true;scene.src='canyon-highway.webp';
+function frame(t){
+ const dt=previous?Math.min(.08,(t-previous)/1000):0;previous=t;
+ const before=mph,active=[...held.values()];
+ if(active.includes('brake'))mph=Math.max(0,mph-dt*(85+mph*.49));
+ else if(active.includes('gas'))mph=Math.min(1000,mph+dt*Math.min(105,23+mph*.35));
+ else mph=Math.max(0,mph-dt*(3+mph*.024));
+ miles+=(before+mph)*dt/7200;
+ travel+=dt*(before+mph)*.22352/(1+mph*.0038);
+ if(dirty||before||mph){
+  const v=Math.round(mph);$('speed').textContent=v;$('trip').textContent=miles.toFixed(2)+' MI';
+  bars.forEach((el,i)=>el.classList.toggle('on',i<Math.ceil(v*.03)));
+  $('hint').style.opacity=mph===0&&miles===0?1:0;
+  if(scene.naturalWidth)draw();dirty=false;
+ }
+ requestAnimationFrame(frame)
+}
+function draw(){
+ const c=ctx, x=w/2, y=h*(w>h?Math.max(.255,Math.min(.335,.55-.12*w/h)):.345), W=Math.max(w,h*1.22), H=W*941/1672;
+ const sy=475/941;
+ c.drawImage(scene,x-W/2,y-H*sy,W,H);
+ // Reproject the ground from the photograph. Crossfade two staggered passes
+ // before each reaches the edge of the source texture.
+ const f=h*.94, eye=1.35, limit=Math.min(h-y,H*(1-sy)), step=Math.ceil(h/460);
+ const a=travel%10/10, motion=Math.min(1,mph/32);
+ for(let j=0;j<limit&&motion>0;j+=step){
+  const d=j+step*.5, z=f*eye/d;
+  for(let k=0;k<2;k++){
+   const q=(a+k*.5)%1, scale=z/(z+q*10);
+   c.globalAlpha=k?Math.cos(Math.PI*a)**2:1;
+   const sw=1672*w/W*scale, sh=step*941/H*scale*scale;
+   c.drawImage(scene,836-sw/2,475+j*941/H*scale,sw,sh,0,y+j,w,step+.4);
+  }
+ }
+ c.globalAlpha=1;
+ if(motion>0&&motion<1){c.globalAlpha=1-motion;c.drawImage(scene,x-W/2,y-H*sy,W,H);c.globalAlpha=1}
+ function stripe(side,offset,width,near,far,color){
+  const p=f/Math.max(.6,near),q=f/far;
+  c.fillStyle=color;c.beginPath();c.moveTo(x+side*offset*p,y+eye*p);c.lineTo(x+side*(offset+width)*p,y+eye*p);c.lineTo(x+side*(offset+width)*q,y+eye*q);c.lineTo(x+side*offset*q,y+eye*q);c.closePath();c.fill()
+ }
+ for(let i=26;i>=0;i--){
+  const z=12*i+12-travel%12;
+  c.globalAlpha=Math.min(1,(330-z)/190);
+  for(const side of [-1,1]){
+   stripe(side,1.82,.135,z,z+3.8,'#fff9e5');
+   if(mph>150){c.globalAlpha*=.28;stripe(side,1.82,.135,z+3.8,z+3.8+mph*.002,'#fff9e5');c.globalAlpha=Math.min(1,(330-z)/190)}
+  }
+ }
+ for(let i=13;i>=0;i--){
+  const z=24*i+24-travel%24,p=f/z;
+  if(p>w*.13)continue;
+  c.globalAlpha=Math.min(1,(350-z)/220);
+  for(const side of [-1,1]){
+   const X=x+side*p*4.32,Y=y+eye*p;
+   c.fillStyle='#31251e88';c.beginPath();c.moveTo(X,Y);c.lineTo(X+p*1.05,Y+p*.11);c.lineTo(X+p*1.16,Y+p*.11);c.lineTo(X+p*.09,Y);c.fill();
+   c.fillStyle='#f3e5ce';c.fillRect(X-.047*p,Y-p,.094*p,p);
+   c.fillStyle='#716052';c.fillRect(X+.022*p,Y-p,.026*p,p);
+   c.fillStyle='#27272a';c.fillRect(X-.047*p,Y-.935*p,.094*p,.235*p);
+   c.fillStyle='#ffad37';c.fillRect(X-.032*p,Y-.91*p,.055*p,.113*p)
+  }
+ }
+ c.globalAlpha=1;
+}
+requestAnimationFrame(frame);
+</script></body></html>

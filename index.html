@@ -156,6 +156,7 @@
       pointer-events: none;
     }
 
+    .title .seven { vertical-align: middle; width: 38px; height: 38px; }
     .game:hover { transform: translateY(-2px); }
 
     .game:active {
@@ -232,7 +233,7 @@
         ["Counter with Lock", "clickcounterlock.html"]
       ],
       "Speed & Motion": [
-        ["Hudson Express • 100 MPH", "hudson-express.html"],
+        ["7 Express • 100 MPH", "hudson-express.html?v=7x"],
         ["Canyon Run • 1,000 MPH", "canyon-run.html"],
         ["Gas Pump", "gaspump.html"],
         ["Car Speedometer", "carspeedometer.html"],
@@ -279,6 +280,11 @@
           <div class="title">${escapeHtml(name)}</div>
           <div class="hint">Tap to play</div>
         `;
+        if (link.startsWith("hudson-express.html")) {
+          a.setAttribute("aria-label", name);
+          a.querySelector(".title").innerHTML = '<svg class="seven" role="img" aria-label="7" viewBox="0 0 100 100" width="44" height="44"><path fill="#B933AD" d="M50 0 100 50 50 100 0 50Z"/><path fill="white" d="M33 29H68V37L50 73H38L56 39H33Z"/></svg> Express';
+          a.querySelector(".hint").textContent = "0–100 MPH • Tap to play";
+        }
         grid.appendChild(a);
       }
 

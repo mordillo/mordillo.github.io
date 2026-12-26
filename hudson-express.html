@@ -1,4 +1,4 @@
-<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><title>Hudson Express • Tyler’s Game Shelf</title>
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><title>7 Express • Tyler’s Game Shelf</title>
 <style>
 *{box-sizing:border-box;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 body{margin:0;background:#121a22;color:white;font:700 16px Arial,sans-serif;overflow:hidden;--h:clamp(92px,25dvh,215px);--d:min(39vw,calc(var(--h)*1.24))}
@@ -17,8 +17,15 @@ footer small{margin-top:14px;color:#d4dfeb;font-size:clamp(9px,1.3vw,13px)}
 #dial{width:var(--d);height:var(--d);position:absolute;left:50%;transform:translateX(-50%);bottom:max(5px,env(safe-area-inset-bottom));border-radius:50%;box-shadow:0 5px 16px #000b}
 #horn{background:linear-gradient(#ffda70,#eb9b18);color:#241b0d}
 @media(max-width:540px){a,header button{padding:11px 9px;font-size:14px}body{--h:min(21dvh,38vw)}footer section{width:23vw}footer button{padding:0}header div{letter-spacing:0}}
+.destination{position:absolute;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:7px;padding:5px 12px 5px 6px;background:#101115;border-top:3px solid white;border-radius:3px;box-shadow:0 3px 8px #0006}
+.destination div{text-align:left;letter-spacing:-.02em;font-size:clamp(17px,2vw,24px)}
+.destination small{letter-spacing:0;font-size:clamp(11px,1.2vw,15px)}
+.seven{width:clamp(38px,5vw,54px);height:auto}
+#trip{position:absolute;right:max(5vw,env(safe-area-inset-right));top:calc(max(20px,env(safe-area-inset-top)) + 44px);background:#101115db;padding:5px 8px;border-radius:4px}
+header{padding-top:max(20px,env(safe-area-inset-top))}
+@media(max-width:540px){.destination{padding:4px;gap:3px}.destination small{font-size:10px}#trip{top:calc(max(20px,env(safe-area-inset-top)) + 43px)}}
 </style>
-<canvas id=view></canvas><header><a href="index.html">‹ Shelf</a><div>HUDSON EXPRESS<small id=trip>0.00 MI</small></div><button id=horn>Horn</button></header>
+<canvas id=view></canvas><header><a href="index.html">‹ Shelf</a><div class="destination"><svg class="seven" role="img" aria-label="7" viewBox="0 0 100 100" width="44" height="44"><path fill="#B933AD" d="M50 0 100 50 50 100 0 50Z"/><path fill="white" d="M33 29H68V37L50 73H38L56 39H33Z"/></svg><div>Express<small>Flushing–Main St</small></div></div><small id=trip>0.00 MI</small><button id=horn>Horn</button></header>
 <footer><section><button id=brake>− Brake</button><small>HOLD TO SLOW</small></section><canvas width=600 height=600 id=dial></canvas><section><button id=power>+ Power</button><small>HOLD TO GO</small></section></footer>
 <script>
 const $=id=>document.getElementById(id),v=$('view'),c=v.getContext('2d',{alpha:false,willReadFrequently:true}),g=$('dial').getContext('2d'),pi=Math.PI;
@@ -135,14 +142,19 @@ function scene(){
  beam(x,j%2?0:7,z,x,j%2?7:0,z+4,.23,color);
  beam(x,7.2,z,x,7.2,z+4,.34,color);
  if(x>0){panel(-6.3,7,8.9,.48,z,color);panel(-6.3,7.39,8.9,.08,z,'#87a4aa');beam(-6,7,z,2.4,7,z+4,.16,color)}
- }else if(j%8===0){
- panel(x-.08,0,.16,7.5,z,'#46525a');panel(x-.08,0,.04,7.5,z,'#cfccc1');
- let u=x>0?0:-3.9;
- beam(x,6.4,z,u+(x>0?-.55:.55),6.4,z,.09,'#39474e');beam(x,7.3,z,u,6.4,z,.046,'#354550');
- panel(u,5.85,.04,.57,z,'#243545')
  }}
- for(let x of [0,-3.9])beam(x,5.84,z,x,5.84,z+4,.018,'#293843');
- if(j%40===4&&!bridge){
+ for(let x of [-5.1,1.2])beam(x,.3,z,x,.3,z+4,.11,'#bbc3c6');
+ if(j%240<22 || (j%240>=120 && j%240<142)){
+   strip(1.62,7,1.12,z,z+4,'#949692');strip(1.62,1.92,1.13,z,z+4,'#ffca35');
+   strip(1.7,7,5,z,z+4,'#373f47');
+   panel(3.5,1.1,.18,3.9,z,'#245650');panel(1.7,4.82,5.3,.24,z,'#32454c');
+   if(j%10===3){
+    panel(2.35,3.07,3.95,.88,z,'#111216');panel(2.35,3.91,3.95,.04,z,'white');
+    c.font='bold '+s*.36+'px Arial';c.fillStyle='white';c.textAlign='left';
+    c.fillText(j%240<22?'Queensboro Plaza':'61 St–Woodside',X(2.52,z),A(3.38,z),s*3.6)
+   }
+ }
+ if(j%40===4&&!bridge&&j%240>=22&&j%240!==124){
  panel(1.98,0,.12,4,z,'#6e777b');panel(1.72,2.7,.62,1.65,z,'#151b22');
  for(let i=0;i<3;i++)dot(c,X(2.03,z),A(3.05+.48*i,z),s*.18,i===2?'#37ff88':'#404142');
  panel(1.8,1.89,.46,.54,z,'#fffbe9');c.fillStyle='#112332';c.font='bold '+s*.34+'px Arial';c.textAlign='center';c.fillText(1+Math.floor(j/40)%9,X(2.03,z),A(2.02,z))
@@ -150,11 +162,14 @@ function scene(){
  let l=Math.max(front,z),t=Math.min(front+96,z+4);
  if(t>l){
  function side(y,b,color,p=l,q=t){poly(color,X(-2.45,p),A(y,p),X(-2.45,q),A(y,q),X(-2.45,q),A(y+b,q),X(-2.45,p),A(y+b,p))}
- side(.25,3.95,'#ccd2d2');side(.24,.45,'#343d49');side(1.45,.24,'#125599');side(1.72,.08,'#fa922d');side(2,1.45,'#23384a',l,l+(t-l)*.91);side(3.8,.4,'#8a959e');
+ side(.25,3.95,'#ccd2d2');side(.24,.45,'#343d49');side(1.45,.24,'#B933AD');side(1.72,.08,'#fbfbfc');side(2,1.45,'#23384a',l,l+(t-l)*.91);side(3.8,.4,'#8a959e');
  if(front>=z&&front<z+4){
  let p=(x,y,u,b,col)=>panel(x,y,u,b,front,col);
- p(-5.35,.23,2.9,3.96,'#aab7bc');p(-5.3,1.35,2.8,2.65,'#142435');p(-5.33,1.2,2.86,.26,'#ffac2a');
- for(let x of [-5.14,-3.74]){p(x,2,1.1,1.42,'#426278');dot(c,X(x+.55,front),A(.95,front),F/front*.16,'#fffdc2')}
+ p(-5.35,.23,2.9,3.96,'#aab7bc');p(-5.3,1.35,2.8,2.65,'#142435');p(-5.33,1.2,2.86,.26,'#B933AD');
+ let cx=X(-3.9,front),cy=A(3.57,front),r=.44*F/front;
+ poly('#B933AD',cx,cy-r,cx+r,cy,cx,cy+r,cx-r,cy);
+ c.fillStyle='white';c.font='bold '+r*1.25+'px Arial';c.textAlign='center';c.fillText('7',cx,cy+r*.44);
+ for(let x of [-5.14,-3.74]){p(x,2,1.1,1.13,'#426278');dot(c,X(x+.55,front),A(.95,front),F/front*.16,'#fffdc2')}
  }}
  }
  c.globalAlpha=1;

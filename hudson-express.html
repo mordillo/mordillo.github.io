@@ -21,9 +21,9 @@ footer small{margin-top:14px;color:#d4dfeb;font-size:clamp(9px,1.3vw,13px)}
 .destination div{text-align:left;letter-spacing:-.02em;font-size:clamp(17px,2vw,24px)}
 .destination small{letter-spacing:0;font-size:clamp(11px,1.2vw,15px)}
 .seven{width:clamp(38px,5vw,54px);height:auto}
-#trip{position:absolute;right:max(5vw,env(safe-area-inset-right));top:calc(max(20px,env(safe-area-inset-top)) + 44px);background:#101115db;padding:5px 8px;border-radius:4px}
+
 header{padding-top:max(20px,env(safe-area-inset-top))}
-@media(max-width:540px){.destination{padding:4px;gap:3px}.destination small{font-size:10px}#trip{top:calc(max(20px,env(safe-area-inset-top)) + 43px)}}
+@media(max-width:540px){.destination{padding:4px;gap:3px}.destination small{font-size:10px}}
 
 .destination:empty{visibility:hidden}
 .destination:active{transform:translateX(-50%)}
@@ -48,12 +48,21 @@ h1{margin:0;font-size:clamp(19px,4vw,30px);letter-spacing:-.04em}
 #info[hidden]{display:none}
 @media(max-width:540px){#info{top:calc(max(20px,env(safe-area-inset-top)) + 72px)}}
 @media(max-height:450px){#info{top:calc(max(20px,env(safe-area-inset-top)) + 54px);padding:4px 9px}}
+#trip:not([hidden]){position:absolute;bottom:calc(100% + 22px);left:5%;right:5%;display:flex;justify-content:space-between;pointer-events:none;font-variant-numeric:tabular-nums}
+#trip div{background:#081521eb;color:#cce1ed;border-radius:9px;padding:6px 4px;text-align:center;font-size:clamp(11px,1.6vw,15px);width:clamp(82px,23vw,165px);box-shadow:0 2px 7px #0005}
+#trip b{display:block;color:white;font-size:clamp(15px,2.5vw,25px);margin:2px 0}
+#trip span{color:#7ff5d8;font-size:clamp(13px,2vw,20px)}
+#lines strong,#recap{color:#8af2d7;font-size:clamp(12px,1.9vw,17px);font-variant-numeric:tabular-nums}
+#recap{text-align:center;margin:0 0 10px}
+.note{text-align:center;color:#c9d7e6;margin-top:11px;font-size:clamp(11px,1.8vw,14px)}
+@media(max-height:450px){#picker{padding:9px}#lines button{gap:3px;padding:6px 1px}#lines svg{width:16vh}.row,.note,#recap{margin:4px 0}#trip div{padding:3px}#trip b{font-size:16px}#trip span{font-size:14px}}
+@media(max-width:540px){#info{top:calc(max(20px,env(safe-area-inset-top)) + 58px)}}
 </style>
-<canvas id=view></canvas><header><a href="index.html">‹ Shelf</a><button class="destination" id="change" aria-haspopup="dialog"></button><small id=trip>0.00 MI</small><button id=horn>Horn</button></header><div id="info" hidden><span id="phase"></span><span id="station"></span></div>
-<footer><section><button id=brake>− Brake</button><small>HOLD TO SLOW</small></section><canvas width=600 height=600 id=dial></canvas><section><button id=power>+ Power</button><small>HOLD TO GO</small></section></footer>
+<canvas id=view></canvas><header><a href="index.html">‹ Shelf</a><button class="destination" id="change" aria-haspopup="dialog"></button><button id=horn>Horn</button></header><div id="info" hidden><span id="phase"></span><span id="station"></span></div>
+<footer><div id="trip" hidden><div>Traveled<b id="miles"></b><span id="clock"></span></div><div>Remaining<b id="leftMiles"></b><span id="eta"></span></div></div><section><button id=brake>− Brake</button><small>HOLD TO SLOW</small></section><canvas width=600 height=600 id=dial></canvas><section><button id=power>+ Power</button><small>HOLD TO GO</small></section></footer>
 <dialog id="picker" aria-labelledby="heading">
 <div class="row"><h1 id="heading">Choose your train</h1><a href="index.html" id="exit">‹ Shelf</a></div>
-<div id="lines"></div></dialog>
+<div id="recap" hidden></div><div id="lines"></div><div class="note">Game distances · Est. time at 60 MPH (min:sec)</div></dialog>
 <script>
 const $=id=>document.getElementById(id),v=$('view'),c=v.getContext('2d',{alpha:false,willReadFrequently:true}),g=$('dial').getContext('2d'),pi=Math.PI;
 let w,h,F,Y,speed=0,d=0,seed=19,sky,trees=[],dirty=true;
@@ -256,7 +265,24 @@ const routes=[
 ];
 const spacing=480, platform=88, clearance=12, mps=.44704;
 let braking=false,finished=false,arrivalTimer,brakeRate=0;
-function trackEnd(){return (route.stops.length-1)*spacing+platform}
+function trackEnd(item=route){return (item.stops.length-1)*spacing+platform}
+let rideSeconds=0;
+function milesFor(meters){return (meters/1609.344).toFixed(2)+' mi'}
+function minutes(seconds){
+ const n=Math.floor(seconds);
+ return Math.floor(n/60)+':'+String(n%60).padStart(2,'0')
+}
+function estimate(distance,mph){
+ const v=mph*mps;
+ if(braking)return v/brakeRate;
+ return distance/v+Math.min(distance/v,Math.max(v/7,1.2))
+}
+function tripDisplay(){
+ const left=Math.max(0,trackEnd()-clearance-d);
+ const fields={miles:milesFor(d),clock:minutes(rideSeconds),leftMiles:milesFor(left),
+ eta:finished?'0:00':speed?'≈ '+minutes(Math.ceil(estimate(left,speed))):'–:––'};
+ for(const id in fields)if($(id).textContent!==fields[id])$(id).textContent=fields[id]
+}
 function stationDisplay(){
  const index=Math.min(route.stops.length-1,Math.floor(d/spacing)+(d%spacing>=platform?1:0));
  const phase=finished?'Arrived':braking?'Auto brake':d%spacing<platform?'At':'Next';
@@ -284,6 +310,7 @@ function advance(seconds){
    braking=true;releaseControls();brakeRate=v*v/(2*Math.max(.0001,left))
   }
   if(braking){
+   rideSeconds+=Math.min(step,v/brakeRate);
    const next=Math.max(0,v-brakeRate*step);
    d+=step*(v+next)/2;speed=next/mps;
    if(!next||d>=stop-.00001){
@@ -292,6 +319,7 @@ function advance(seconds){
    }
   }else{
    speed=Math.min(100,Math.max(0,speed+step*(held.brake?-22:held.power?11:0)));
+   if(speed>0)rideSeconds+=step;
    d+=speed*mps*step;
    if(d>=stop){d=stop;speed=0;finished=true;releaseControls();arrivalTimer=setTimeout(openPicker,2800)}
   }
@@ -304,7 +332,8 @@ for(const item of routes){
  item.express=item.n===7||item.n===6;
  item.name=item.n+(item.express?' Express':' Train');
  const button=document.createElement('button');
- button.innerHTML=routeBadge(item.n)+'<span>'+item.name+'</span><small>'+item.to+'<br>'+item.stops.length+' stops</small>';
+ const length=trackEnd(item)-clearance;
+ button.innerHTML=routeBadge(item.n)+'<span>'+item.name+'</span><small>'+item.to+'<br>'+item.stops.length+' stops</small><strong>'+milesFor(length)+' · '+minutes(Math.round(estimate(length,60)))+'</strong>';
  button.onclick=()=>choose(item);
  $('lines').appendChild(button)
 }
@@ -312,7 +341,7 @@ function choose(item){
  clearTimeout(arrivalTimer);
  releaseControls();d=0;speed=0;finished=false;braking=false;
  route=item;started=true;
- $('trip').textContent='0.00 MI';$('info').hidden=false;stationDisplay();
+ rideSeconds=0;$('trip').hidden=false;tripDisplay();$('info').hidden=false;stationDisplay();
  document.title=item.name+' • Tyler’s Game Shelf';
  $('change').innerHTML=routeBadge(item.n)+'<span>Change train ▾<small>'+item.to+'</small></span>';
  $('change').setAttribute('aria-label',item.name+' to '+item.to+'. Change train');
@@ -324,6 +353,8 @@ function resume(){
 function openPicker(){
  if(picker.open)return;
  clearTimeout(arrivalTimer);
+ $('recap').hidden=!finished;
+ if(finished)$('recap').textContent=route.name+' · '+milesFor(d)+' · '+Math.floor(rideSeconds/60)+' min '+Math.floor(rideSeconds%60)+' sec';
  $('heading').textContent=finished?'Arrived at '+route.to+'!':started?'Start a new trip':'Choose your train';
  onblur();
  if(volume){volume.gain.cancelScheduledValues(audio.currentTime);volume.gain.value=0}
@@ -492,7 +523,7 @@ function tick(now){
  if(!picker.open&&!document.hidden&&(dirty||speed||held.power||held.brake)){
  advance(dt);stationDisplay();
  if(audio){volume.gain.setTargetAtTime(speed*.00065,audio.currentTime,.06);motor.frequency.value=52+speed*1.55}
- $('trip').textContent=(d/1609.344).toFixed(2)+' MI';scene();gauge();dirty=false
+ tripDisplay();scene();gauge();dirty=false
  }
  requestAnimationFrame(tick)
 }

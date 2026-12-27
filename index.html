@@ -156,7 +156,7 @@
       pointer-events: none;
     }
 
-    .title .seven { vertical-align: middle; width: 38px; height: 38px; }
+    .title .route { vertical-align: middle; width: min(7vw,34px); height: auto; margin-right: 2px; }
     .game:hover { transform: translateY(-2px); }
 
     .game:active {
@@ -215,6 +215,10 @@
 
   <script>
     /* ========= 1) Your games list (easy to grow) ========= */
+    function routeBadge(n){
+ const diamond=n===7||n===6;
+ return '<svg aria-hidden="true" class="route" viewBox="0 0 100 100" width="48" height="48"><g fill="'+(n===7?'#B933AD':'#00933C')+'">'+(diamond?'<path d="M50 0 100 50 50 100 0 50Z"/>':'<circle cx="50" cy="50" r="48"/>')+'</g><text fill="white" x="50" y="'+(diamond?71:76)+'" text-anchor="middle" font-family="Helvetica,Arial,sans-serif" font-size="'+(diamond?60:74)+'" font-weight="bold">'+n+'</text></svg>'
+}
     const games = {
       "Treadmills": [
         ["Treadmill ver 1", "treadmill1.html"],
@@ -233,7 +237,7 @@
         ["Counter with Lock", "clickcounterlock.html"]
       ],
       "Speed & Motion": [
-        ["7 Express • 100 MPH", "hudson-express.html?v=7x"],
+        ["NYC Subway • 7 Express, 5, 4, 6 Express", "hudson-express.html?v=7546"],
         ["Canyon Run • 1,000 MPH", "canyon-run.html"],
         ["Gas Pump", "gaspump.html"],
         ["Car Speedometer", "carspeedometer.html"],
@@ -282,8 +286,8 @@
         `;
         if (link.startsWith("hudson-express.html")) {
           a.setAttribute("aria-label", name);
-          a.querySelector(".title").innerHTML = '<svg class="seven" role="img" aria-label="7" viewBox="0 0 100 100" width="44" height="44"><path fill="#B933AD" d="M50 0 100 50 50 100 0 50Z"/><path fill="white" d="M33 29H68V37L50 73H38L56 39H33Z"/></svg> Express';
-          a.querySelector(".hint").textContent = "0–100 MPH • Tap to play";
+          a.querySelector(".title").innerHTML = [7,5,4,6].map(routeBadge).join("");
+          a.querySelector(".hint").textContent = "NYC Subway • 0–100 MPH";
         }
         grid.appendChild(a);
       }

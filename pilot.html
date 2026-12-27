@@ -37,14 +37,27 @@ option{background:#19344d}
 p{font-size:14px;margin:1vh 0}
 @media(max-width:600px) and (orientation:portrait){footer{grid-template-columns:repeat(3,1fr);gap:9px}footer button{height:7vh;font-size:16px}i{width:20%;margin:0 4px}header{letter-spacing:0}#route{letter-spacing:0}}
 @media(max-height:450px){header{padding:3px 2vw}header button,a{padding:5px}aside{padding:3px 2vw 6px}footer{padding-top:4px}select,dialog button{padding:6px}label{margin:4px 0}}
+
+#trip{display:grid;grid-template-columns:repeat(4,1fr);text-align:center;margin:0 0 5px;padding-top:2px}
+#trip div+div{border-left:1px solid #56697a}
+#trip small{font-size:clamp(10px,1.6vw,13px);letter-spacing:0;color:#dae9fa}
+#trip strong{font:700 clamp(17px,3vw,26px) monospace;color:#fff}
+#trip div:nth-child(even) strong{color:#ffda79}
+#summary{color:#70f7dc;margin:4px auto}
+@media(max-height:450px){#trip{margin-bottom:2px}#trip strong{font-size:17px}#trip small{font-size:11px}#tip{top:2%;padding:3px 12px}}
 </style>
 <main>
 <header><a href="./">‹ Shelf</a><div id="route"></div><button id="menu">Flights</button></header>
 <div id="view"><canvas></canvas><div id="tip"></div></div>
-<aside><section><output><span id="speed">0</span><small>MPH</small></output><div id="dial"><div id="ball"></div></div><output><span id="alt">0</span><small>FEET</small></output></section>
+<aside><div id="trip">
+<div><small>Miles flown</small><strong id="flown">0</strong></div>
+<div><small>Miles left</small><strong id="left"></strong></div>
+<div><small>Flight time</small><strong id="elapsed">00:00</strong></div>
+<div><small>Est. time left</small><strong id="eta">--:--</strong></div>
+</div><section><output><span id="speed">0</span><small>MPH</small></output><div id="dial"><div id="ball"></div></div><output><span id="alt">0</span><small>FEET</small></output></section>
 <footer><button class="green" id="fast">＋ Faster</button><button class="red" id="slow">− Brake</button><button id="up">▲ Up</button><button id="down">▼ Down</button><button class="blue" id="take">Auto Takeoff</button><button class="gold" id="land">Auto Land</button></footer></aside>
 </main>
-<dialog id="panel"><h1 id="title">✈ Captain Tyler</h1>
+<dialog id="panel"><h1 id="title">✈ Captain Tyler</h1><div id="summary"></div>
 <label>FROM<select id="from"></select></label>
 <label>TO<select id="to"></select></label>
 <p>Hold Faster to reach 180 MPH, then hold Up.<br>Or try Auto Takeoff and Auto Land.</p>
@@ -55,7 +68,44 @@ const airports={EWR:'Newark Liberty • New Jersey, USA',TLV:'Tel Aviv Ben Gurio
 for(const id of ['from','to'])for(const code in airports)$(id).add(new Option(code+' · '+airports[code],code))
 let origin='EWR',dest='TLV',v=0,h=0,dist=0,roll=0,phase='ground',auto='',pitch=0,held={},peak=0
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),D=8500
+// Rounded airport-to-airport miles from Air Miles Calculator.
+// The clock follows the short playable flight, from lift-off to touchdown.
+const routes={EWRORD:719,EWRSFO:2565,EWRTLV:5692,ORDSFO:1846,ORDTLV:6180,SFOTLV:7422}
+let miles=0,seconds=0,approachHeight=0
+const clock=t=>[Math.floor(t/60),Math.floor(t%60)].map(x=>String(x).padStart(2,'0')).join(':')
+const count=n=>n.toLocaleString('en-US')
+function estimate(){
+ // Integrate the speed change to the automatic cruise setting.
+ let speed=v,remaining=(D-dist)/.447,time=0
+ if(auto&&remaining>0){
+  const goal=auto==='land'?430:340,accel=speed>goal?-220:75
+  const ramp=Math.abs((goal-speed)/accel),span=ramp*(speed+goal)/2
+  if(remaining<span)return 2*remaining/(speed+Math.sqrt(speed*speed+2*accel*remaining))+descent(h)
+  time=ramp;remaining-=span;speed=goal
+ }
+ time+=remaining/speed
+ const height=auto==='land'?Math.max(h,Math.min(180,h+90*time)):auto==='take'?Math.max(450,h):h
+ return time+descent(height)
+}
+function descent(height){
+ if(auto==='land'){
+  const cutoff=22/.32
+  return Math.min(height,cutoff)/22+Math.log(Math.max(1,height/cutoff))/.32
+ }
+ return Math.max(0,v-200)/220+Math.log1p(height*.38/70)/.38
+}
+function instruments(){
+ const arrived=phase==='roll'||phase==='done'
+ // Reserve the last mile for the descent, even if Tyler levels off.
+ const flown=arrived?miles:dist<D?Math.floor((miles-1)*dist/D):miles-1
+ $('flown').textContent=count(flown)
+ $('left').textContent=count(miles-flown)
+ $('elapsed').textContent=clock(seconds)
+ $('eta').textContent=arrived?'00:00':phase==='ground'?'--:--':clock(Math.max(1,Math.ceil(estimate())))
+ $('progress').style.width=(arrived?100:dist/D*95+(approachHeight?5*(1-Math.min(1,h/approachHeight)):0))+'%'
+}
 function choose(done=false){
+ $('summary').textContent=done?count(miles)+' miles flown • Flight time '+clock(seconds):''
  $('from').value=done?dest:origin;$('to').value=done?origin:dest
  $('title').textContent=done?'★ Landed at '+dest+'!':'✈ Captain Tyler'
  $('resume').hidden=done||phase==='ready'
@@ -71,6 +121,9 @@ $('panel').oncancel=e=>{if($('resume').hidden)e.preventDefault()}
 $('start').onclick=()=>{
  origin=$('from').value;dest=$('to').value;v=h=dist=roll=pitch=peak=0;auto='';phase='ground'
  $('route').innerHTML=origin+'<i><b id="progress"></b></i>'+dest
+ miles=routes[[origin,dest].sort().join('')]
+ seconds=approachHeight=0
+ instruments()
  $('panel').close()
 }
 $('take').onclick=()=>{clearKeys();auto=auto==='take'?'':'take'}
@@ -104,9 +157,11 @@ function step(dt){
    if(v>=180&&(held.up||auto==='take'))phase='air'
   }
   if(phase==='air'){
+   seconds+=dt
    dist=Math.min(D,dist+v*.447*dt)
    climb=auto==='take'?175:auto==='land'?(final?-Math.max(22,h*.32):h<180?90:0):held.up?240:held.down&&final&&v>200?0:held.down?-(70+h*.38):0
    h=clamp(h+climb*dt,final?0:Math.min(75,Math.max(3,dist*.14)),2400)
+   if(dist>=D&&!approachHeight)approachHeight=h
    if(auto==='take'&&h>=450)auto=''
    if(final&&h===0){phase='roll';roll=0;auto=''}
   }
@@ -114,7 +169,7 @@ function step(dt){
  pitch+=(clamp(climb/200,-1,1)-pitch)*Math.min(1,dt*4)
  peak=Math.max(peak,v)
  $('speed').textContent=Math.floor(v).toLocaleString('en-US');$('alt').textContent=Math.round(h*3.281).toLocaleString('en-US')
- $('progress').style.width=(phase==='air'?dist/D*95:phase==='ground'?0:100)+'%'
+ instruments()
  $('ball').style.transform='translateY('+pitch*9+'%)'
  $('take').disabled=phase!=='ground'&&auto!=='take';$('land').disabled=phase!=='air'
  $('take').textContent=auto==='take'?'Cancel':'Auto Takeoff';$('land').textContent=auto==='land'?'Cancel':'Auto Land'

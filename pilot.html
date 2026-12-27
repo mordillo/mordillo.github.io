@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>Captain Tyler • Flight 180</title>
+<style>
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none}
+body{margin:0;background:#091521;color:white;font:700 clamp(13px,2vw,18px) system-ui;overflow:hidden}
+main{height:100dvh;display:flex;flex-direction:column}
+header,footer,section{display:flex;align-items:center;gap:1vw;padding:6px 2vw;justify-content:space-between}
+button,a,select{font:inherit;color:white;text-decoration:none;border:1px solid #597086;border-radius:11px;background:linear-gradient(#394f63,#203142);padding:9px;box-shadow:0 3px #040d17;cursor:pointer}
+button:active,.held{transform:translateY(2px);filter:brightness(1.4)}
+button:disabled{opacity:.44}
+#view{flex:1;position:relative;min-height:0}
+canvas{width:100%;height:100%;position:absolute}
+#tip{position:absolute;top:6%;left:50%;transform:translateX(-50%);width:max-content;max-width:87%;text-align:center;background:#051b32d9;border-radius:20px;padding:6px 15px}
+#route{text-align:center;flex:1;max-width:430px;letter-spacing:2px}
+i{display:inline-block;width:33%;height:5px;background:#40526a;vertical-align:middle;border-radius:4px;margin:0 10px}
+b{display:block;height:100%;background:#5af8d0;border-radius:4px}
+aside{position:relative;background:linear-gradient(#405466,#182838 13%,#101b29);border-top:5px solid #06101c;border-radius:5vw 5vw 0 0;margin-top:-2vh;padding:7px 2vw 10px}
+section{background:#05111e;border:2px solid #536374;border-radius:16px;justify-content:space-evenly;padding:4px}
+output{text-align:center;width:29%;font:bold clamp(24px,min(6vw,7vh),58px) monospace;color:#63ffdc}
+small{display:block;font:700 12px system-ui;letter-spacing:2px;color:#bcd5ea}
+#dial{width:min(10vh,17vw);height:min(10vh,17vw);border:4px solid #637589;border-radius:50%;overflow:hidden;position:relative;box-shadow:0 0 0 3px black}
+#ball{position:absolute;inset:-70%;background:linear-gradient(#2672ca,#70c4ff 49%,white 49% 51%,#b16e37 51%,#663422)}
+#dial:after{content:"";position:absolute;inset:47% 14%;background:#ffce40;box-shadow:0 2px #222}
+footer{padding:8px 0 0;display:grid;grid-template-columns:repeat(6,1fr)}
+footer button{padding:0 2px;height:clamp(44px,9vh,80px)}
+.green{background:linear-gradient(#088672,#006459)}
+.red{background:linear-gradient(#bc5144,#912d31)}
+.blue{background:linear-gradient(#1876cc,#10468e)}
+.gold{background:linear-gradient(#ffe280,#f9ae33);color:#231f16;border-color:#ffdb80}
+dialog{color:white;background:#0b2035f7;border:1px solid #7d9bb9;border-radius:22px;padding:clamp(12px,3vh,30px);width:min(94vw,500px);box-shadow:0 15px 80px #00132380;text-align:center}
+dialog::backdrop{background:#07234447}
+h1{margin:0 0 1vh;font-size:clamp(23px,5vh,38px)}
+label{display:block;text-align:left;color:#8deedc;font-size:13px;margin:1.5vh 0}
+select,dialog button{width:100%;margin-top:4px;background-color:#19344d;font-size:16px}
+option{background:#19344d}
+p{font-size:14px;margin:1vh 0}
+@media(max-width:600px) and (orientation:portrait){footer{grid-template-columns:repeat(3,1fr);gap:9px}footer button{height:7vh;font-size:16px}i{width:20%;margin:0 4px}header{letter-spacing:0}#route{letter-spacing:0}}
+@media(max-height:450px){header{padding:3px 2vw}header button,a{padding:5px}aside{padding:3px 2vw 6px}footer{padding-top:4px}select,dialog button{padding:6px}label{margin:4px 0}}
+</style>
+<main>
+<header><a href="./">‹ Shelf</a><div id="route"></div><button id="menu">Flights</button></header>
+<div id="view"><canvas></canvas><div id="tip"></div></div>
+<aside><section><output><span id="speed">0</span><small>MPH</small></output><div id="dial"><div id="ball"></div></div><output><span id="alt">0</span><small>FEET</small></output></section>
+<footer><button class="green" id="fast">＋ Faster</button><button class="red" id="slow">− Brake</button><button id="up">▲ Up</button><button id="down">▼ Down</button><button class="blue" id="take">Auto Takeoff</button><button class="gold" id="land">Auto Land</button></footer></aside>
+</main>
+<dialog id="panel"><h1 id="title">✈ Captain Tyler</h1>
+<label>FROM<select id="from"></select></label>
+<label>TO<select id="to"></select></label>
+<p>Hold Faster to reach 180 MPH, then hold Up.<br>Or try Auto Takeoff and Auto Land.</p>
+<button class="gold" id="start">Go to runway</button><button id="resume">Resume flight</button></dialog>
+<script>
+const $=id=>document.getElementById(id), canvas=document.querySelector('canvas'),c=canvas.getContext('2d')
+const airports={EWR:'Newark Liberty • New Jersey, USA',TLV:'Tel Aviv Ben Gurion • Israel',SFO:'San Francisco • California, USA',ORD:'Chicago O’Hare • Illinois, USA'}
+for(const id of ['from','to'])for(const code in airports)$(id).add(new Option(code+' · '+airports[code],code))
+let origin='EWR',dest='TLV',v=0,h=0,dist=0,roll=0,phase='ground',auto='',pitch=0,held={},peak=0
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),D=8500
+function choose(done=false){
+ $('from').value=done?dest:origin;$('to').value=done?origin:dest
+ $('title').textContent=done?'★ Landed at '+dest+'!':'✈ Captain Tyler'
+ $('resume').hidden=done||phase==='ready'
+ $('start').textContent=done?'Fly again':'Go to runway'
+ $('panel').showModal();clearKeys()
+}
+for(const id of ['from','to'])$(id).onchange=()=>{
+ if($('from').value===$('to').value)$(id==='from'?'to':'from').value=Object.keys(airports).find(x=>x!==$(id).value)
+}
+$('menu').onclick=()=>choose()
+$('resume').onclick=()=>$('panel').close()
+$('panel').oncancel=e=>{if($('resume').hidden)e.preventDefault()}
+$('start').onclick=()=>{
+ origin=$('from').value;dest=$('to').value;v=h=dist=roll=pitch=peak=0;auto='';phase='ground'
+ $('route').innerHTML=origin+'<i><b id="progress"></b></i>'+dest
+ $('panel').close()
+}
+$('take').onclick=()=>{clearKeys();auto=auto==='take'?'':'take'}
+$('land').onclick=()=>{clearKeys();auto=auto==='land'?'':'land'}
+const keys={ArrowUp:'up',ArrowDown:'down',ArrowRight:'fast',ArrowLeft:'slow'}
+function press(id,on){
+ if(on&&$('panel').open)return
+ if(on)auto=''
+ held[id]=on;$(id).classList.toggle('held',on)
+}
+function clearKeys(){Object.values(keys).forEach(id=>press(id,false))}
+for(const id of Object.values(keys)){
+ const el=$(id)
+ el.onpointerdown=e=>{el.setPointerCapture(e.pointerId);press(id,true)}
+ el.onpointerup=el.onpointercancel=el.onlostpointercapture=()=>press(id,false)
+}
+onkeydown=e=>{if(keys[e.key]&&!$('panel').open){e.preventDefault();press(keys[e.key],true)}}
+onkeyup=e=>{if(keys[e.key])press(keys[e.key],false)}
+onblur=clearKeys
+function step(dt){
+ const ground=phase==='ground',air=phase==='air',final=dist>=D
+ let climb=0
+ if(phase==='roll'){
+  v=Math.max(0,v-dt*(held.slow?135:65));roll+=v*.447*dt
+  if(!v){phase='done';choose(true)}
+ }else{
+  let target=air&&final&&held.down?160:auto==='take'?340:auto==='land'?(final?160:430):null
+  v=clamp(v+(target===null?((held.fast?85:0)-(held.slow?115:0))*dt:clamp(target-v,-220*dt,75*dt)),air?150:0,1000)
+  if(ground){
+   roll+=v*.447*dt
+   if(v>=180&&(held.up||auto==='take'))phase='air'
+  }
+  if(phase==='air'){
+   dist=Math.min(D,dist+v*.447*dt)
+   climb=auto==='take'?175:auto==='land'?(final?-Math.max(22,h*.32):h<180?90:0):held.up?240:held.down&&final&&v>200?0:held.down?-(70+h*.38):0
+   h=clamp(h+climb*dt,final?0:Math.min(75,Math.max(3,dist*.14)),2400)
+   if(auto==='take'&&h>=450)auto=''
+   if(final&&h===0){phase='roll';roll=0;auto=''}
+  }
+ }
+ pitch+=(clamp(climb/200,-1,1)-pitch)*Math.min(1,dt*4)
+ peak=Math.max(peak,v)
+ $('speed').textContent=Math.floor(v).toLocaleString('en-US');$('alt').textContent=Math.round(h*3.281).toLocaleString('en-US')
+ $('progress').style.width=(phase==='air'?dist/D*95:phase==='ground'?0:100)+'%'
+ $('ball').style.transform='translateY('+pitch*9+'%)'
+ $('take').disabled=phase!=='ground'&&auto!=='take';$('land').disabled=phase!=='air'
+ $('take').textContent=auto==='take'?'Cancel':'Auto Takeoff';$('land').textContent=auto==='land'?'Cancel':'Auto Land'
+ $('tip').textContent=phase==='done'?'Top speed · '+Math.floor(peak)+' MPH':phase==='roll'?'Touchdown! Braking…':auto==='take'?'Auto Takeoff • '+origin:auto==='land'?(final?'Landing at ':'Flying to ')+dest:phase==='ground'?(v>=180?'Hold ▲ Up to lift off!':'Hold Faster to reach 180 MPH'):final&&held.down?'Landing at '+dest:final?'Hold ▼ Down to land at '+dest:'Flying to '+dest+' • Try 1,000 MPH!'
+}
+const noise=n=>Math.abs(Math.sin(n*734.2)*4567)%1
+function poly(color,...pts){
+ c.fillStyle=color;c.beginPath()
+ for(let i=0;i<pts.length;i+=2)c.lineTo(pts[i],pts[i+1])
+ c.closePath();c.fill()
+}
+function draw(){
+ let w=canvas.clientWidth,y=canvas.clientHeight,r=Math.min(devicePixelRatio,2)
+ if(canvas.width!==Math.round(w*r)||canvas.height!==Math.round(y*r)){canvas.width=Math.round(w*r);canvas.height=Math.round(y*r)}
+ c.setTransform(r,0,0,r,0,0)
+ const mid=w/2,F=Math.min(w*.85,y*1.28),H=y*(.43+pitch*.14-.14*h/2400),eye=h+5
+ const arrival=dist>D/2,code=arrival?dest:origin,sea=code==='SFO'||code==='TLV'
+ const sky=c.createLinearGradient(0,0,0,H)
+ sky.addColorStop(0,'#1862ad');sky.addColorStop(.68,'#82cff5');sky.addColorStop(1,'#fff2d4')
+ c.fillStyle=sky;c.fillRect(0,0,w,y)
+ c.fillStyle='#fffbe4';c.beginPath();c.arc(w*.76,H*.47,y*.052,0,7);c.fill()
+ for(let i=0;i<16;i++){
+  let x=noise(i+14)*w,cy=H*(.15+.85*noise(i+4))
+  c.fillStyle='#ffffff82';c.beginPath()
+  for(let j=0;j<6;j++){let a=y*(.015+noise(i*11+j)*.025);c.moveTo(x+a*2,cy);c.ellipse(x,cy,a*2,a,0,0,7);x+=a}
+  c.fill()
+ }
+ for(let i=0;i<100;i++){
+  let x=w*i/100,m=code==='SFO'?.15:code==='TLV'?.07:.025
+  poly('#819dae',x-w*.06,H+1,x,H-y*m*(.6+.35*Math.sin(i*.23)+noise(i)*.25),x+w*.07,H+1)
+ }
+ const land=code==='TLV'?'#c8ad74':'#80a069'
+ c.fillStyle=land;c.fillRect(0,H,w,y)
+ const z0=arrival?(phase==='air'?D-dist+3*h-145:-145-roll):-200-(roll%90)-dist
+ const scale=z=>F/Math.max(eye*F/(y-H+1),z)
+ function patch(color,x,x2,z,z2){
+  if(z2<=0)return
+  let a=scale(z),b=scale(z2)
+  poly(color,mid+x*a,H+eye*a,mid+x2*a,H+eye*a,mid+x2*b,H+eye*b,mid+x*b,H+eye*b)
+ }
+ const move=arrival?D-z0:dist+roll
+ for(let i=40;i>=0;i--){
+  let z=i*260-move%260
+  for(let j=-7;j<7;j++){
+   let n=noise((i+Math.floor(move/260))*71+j)
+   patch(n>.7?'#ffdc813e':n>.4?'#133d4426':'#dffda520',j*330,j*330+325,z,z+255)
+  }
+ }
+ if(sea)patch('#2994ac',-90000,-110,0,100000)
+ if(code==='EWR')patch('#408ea6',260,500,0,90000)
+ patch('#59666a',-43,43,z0,z0+4300)
+ patch('#38434d',-34,34,z0,z0+4300)
+ for(let s of [-1,1]){
+  patch('white',31*s,31.6*s,z0,z0+4300)
+  for(let j=0;j<6;j++)patch('white',s*(5+j*4),s*(7+j*4),z0+8,z0+42)
+ }
+ for(let i=0;i<143;i++){
+  let z=z0+i*30
+  patch('#f8f4df',-.65,.65,z,z+15)
+  if(z>1)for(let s of [-1,1]){
+   let k=scale(z),a=Math.max(1,k*.42)
+   c.fillStyle='#fffdb2';c.fillRect(mid+s*36*k-a,H+eye*k-a,2*a,2*a)
+  }
+ }
+ // Terminal buildings and skyline, projected from the pilot's eye
+ for(let i=119;i>=0;i--){
+  let z=i*78-move%78
+  if(z<8)continue
+  let n=i+Math.floor(move/78),k=F/z,s=sea?1:n%2?1:-1
+  let tower=n%13===0,tall=code==='ORD'||code==='EWR'
+  let x=mid+s*(tower?105:140+noise(n)*780)*k,b=H+eye*k
+  let a=(tower?8:25+noise(n+3)*55)*k,t=(tower?43:12+noise(n+7)**3*(tall?165:55))*k
+  if(x<-a||x>w+a||b-t>y)continue
+  c.fillStyle=tower?'#dfe6e4':'#738799';c.fillRect(x-a/2,b-t,a,t)
+  c.fillStyle='#435466';c.fillRect(x,b-t,a/2,t)
+  c.fillStyle='#b1d8e7'
+  for(let j=1;j<9;j++)c.fillRect(x-a*.46,b-t+j*t/10,a*.9,t*.035)
+  if(tower){c.fillStyle='#243e54';c.fillRect(x-a,b-t,a*2,t*.2);c.fillStyle='#fe6546';c.fillRect(x-a,b-t,a*2,t*.04)}
+ }
+ const haze=c.createLinearGradient(0,H-y*.1,0,H+y*.14)
+ haze.addColorStop(0,'#effaff00');haze.addColorStop(.42,'#effaff88');haze.addColorStop(1,'#effaff00')
+ c.fillStyle=haze;c.fillRect(0,0,w,y)
+ for(let s of [0,1]){
+  c.save();if(s){c.translate(w,0);c.scale(-1,1)}
+  poly('#0c1722',0,0,w*.08,0,w*.026,y*.72,w*.2,y,0,y)
+  poly('#354555',0,0,w*.062,0,w*.01,y*.73,w*.135,y,0,y)
+  poly('#748696',w*.061,0,w*.066,0,w*.014,y*.725,w*.01,y*.73)
+  poly('#0b1420',0,y*.91,w*.36,y*.93,w*.51,y,w*.51,y+1,0,y+1)
+  c.restore()
+ }
+}
+let last=performance.now()
+function tick(now){
+ let dt=Math.min(.06,(now-last)/1000);last=now
+ if(!$('panel').open)step(dt)
+ draw();requestAnimationFrame(tick)
+}
+phase='ready';choose();requestAnimationFrame(tick)
+</script></html>

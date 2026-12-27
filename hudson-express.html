@@ -42,8 +42,14 @@ h1{margin:0;font-size:clamp(19px,4vw,30px);letter-spacing:-.04em}
 #lines button:hover,#lines button:focus-visible{background:#405263;border-color:white}
 @media(min-width:640px),(max-height:450px){#lines{grid-template-columns:repeat(4,1fr)}}
 @media(max-width:360px){.destination{gap:2px;padding:3px}.destination .route{width:29px}.destination small{font-size:9px}}
+#info{position:absolute;top:calc(max(20px,env(safe-area-inset-top)) + clamp(36px,5vw,54px) + 21px);left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:9px;border-radius:7px;background:#101318ee;padding:7px 12px;font-size:clamp(13px,1.5vw,19px);width:max-content;max-width:89vw;box-shadow:0 2px 6px #0005;text-align:center}
+#phase{color:#89f8d1;font-size:.85em;white-space:nowrap}
+#info.auto #phase{color:#ffcf59}
+#info[hidden]{display:none}
+@media(max-width:540px){#info{top:calc(max(20px,env(safe-area-inset-top)) + 72px)}}
+@media(max-height:450px){#info{top:calc(max(20px,env(safe-area-inset-top)) + 54px);padding:4px 9px}}
 </style>
-<canvas id=view></canvas><header><a href="index.html">‹ Shelf</a><button class="destination" id="change" aria-haspopup="dialog"></button><small id=trip>0.00 MI</small><button id=horn>Horn</button></header>
+<canvas id=view></canvas><header><a href="index.html">‹ Shelf</a><button class="destination" id="change" aria-haspopup="dialog"></button><small id=trip>0.00 MI</small><button id=horn>Horn</button></header><div id="info" hidden><span id="phase"></span><span id="station"></span></div>
 <footer><section><button id=brake>− Brake</button><small>HOLD TO SLOW</small></section><canvas width=600 height=600 id=dial></canvas><section><button id=power>+ Power</button><small>HOLD TO GO</small></section></footer>
 <dialog id="picker" aria-labelledby="heading">
 <div class="row"><h1 id="heading">Choose your train</h1><a href="index.html" id="exit">‹ Shelf</a></div>
@@ -107,7 +113,7 @@ function gauge(){
  g.save();g.rotate((speed*.014-.7)*pi);box(g,-2,-90,4,35,'#ff8f42');g.restore();
  g.fillStyle='#f2ffff';g.font='bold 53px Arial';g.fillText(Math.round(speed),0,0);
  g.fillStyle='#72eed1';g.font='bold 14px Arial';g.fillText('MPH',0,32);
- g.font='bold 11px Arial';g.fillStyle='#ffd48b';g.fillText(speed===0?'READY':held.brake?'BRAKING':speed>=100?'MAX':held.power?'POWER':'CRUISE',0,63)
+ g.font='bold 11px Arial';g.fillStyle='#ffd48b';g.fillText(finished?'ARRIVED':braking?'AUTO':speed===0?'READY':held.brake?'BRAKING':speed>=100?'MAX':held.power?'POWER':'CRUISE',0,63)
 }
 const stones=surface(640,128);
 box(stones,0,0,640,128,'#81796b');
@@ -116,12 +122,181 @@ function routeBadge(n){
  const diamond=n===7||n===6;
  return '<svg aria-hidden="true" class="route" viewBox="0 0 100 100" width="48" height="48"><g fill="'+(n===7?'#B933AD':'#00933C')+'">'+(diamond?'<path d="M50 0 100 50 50 100 0 50Z"/>':'<circle cx="50" cy="50" r="48"/>')+'</g><text fill="white" x="50" y="'+(diamond?71:76)+'" text-anchor="middle" font-family="Helvetica,Arial,sans-serif" font-size="'+(diamond?60:74)+'" font-weight="bold">'+n+'</text></svg>'
 }
+// Regular service in the selected direction. Stations are spaced for gameplay.
 const routes=[
- {n:7,to:'Flushing–Main St',stops:['Queensboro Plaza','61 St–Woodside','Junction Blvd','Mets–Willets Point','Flushing–Main St']},
- {n:5,to:'Eastchester–Dyre Av',stops:['149 St–Grand Concourse','E 180 St','Morris Park','Pelham Pkwy','Gun Hill Rd','Baychester Av','Eastchester–Dyre Av']},
- {n:4,to:'Woodlawn',stops:['161 St–Yankee Stadium','167 St','170 St','Mt Eden Av','176 St','Burnside Av','Fordham Rd','Woodlawn']},
- {n:6,to:'Pelham Bay Park',stops:['Hunts Point Av','Parkchester','Castle Hill Av','Westchester Sq','Pelham Bay Park']}
+ {
+  "n": 7,
+  "to": "Flushing–Main St",
+  "stops": [
+   "34 St–Hudson Yards",
+   "Times Sq–42 St",
+   "5 Av",
+   "Grand Central–42 St",
+   "Vernon Blvd–Jackson Av",
+   "Hunters Point Av",
+   "Court Sq",
+   "Queensboro Plaza",
+   "61 St–Woodside",
+   "Junction Blvd",
+   "Mets–Willets Point",
+   "Flushing–Main St"
+  ]
+ },
+ {
+  "n": 5,
+  "to": "Eastchester–Dyre Av",
+  "stops": [
+   "Flatbush Av–Brooklyn College",
+   "Newkirk Av–Little Haiti",
+   "Beverly Rd",
+   "Church Av",
+   "Winthrop St",
+   "Sterling St",
+   "President St–Medgar Evers College",
+   "Franklin Av–Medgar Evers College",
+   "Atlantic Av–Barclays Ctr",
+   "Nevins St",
+   "Borough Hall",
+   "Bowling Green",
+   "Wall St",
+   "Fulton St",
+   "Brooklyn Bridge–City Hall",
+   "14 St–Union Sq",
+   "Grand Central–42 St",
+   "59 St",
+   "86 St",
+   "125 St",
+   "138 St–Grand Concourse",
+   "149 St–Hostos",
+   "3 Av–149 St",
+   "Jackson Av",
+   "Prospect Av",
+   "Intervale Av",
+   "Simpson St",
+   "Freeman St",
+   "174 St",
+   "West Farms Sq–E Tremont Av",
+   "E 180 St",
+   "Morris Park",
+   "Pelham Pkwy",
+   "Gun Hill Rd",
+   "Baychester Av",
+   "Eastchester–Dyre Av"
+  ]
+ },
+ {
+  "n": 4,
+  "to": "Woodlawn",
+  "stops": [
+   "Crown Heights–Utica Av",
+   "Franklin Av–Medgar Evers College",
+   "Atlantic Av–Barclays Ctr",
+   "Nevins St",
+   "Borough Hall",
+   "Bowling Green",
+   "Wall St",
+   "Fulton St",
+   "Brooklyn Bridge–City Hall",
+   "14 St–Union Sq",
+   "Grand Central–42 St",
+   "59 St",
+   "86 St",
+   "125 St",
+   "138 St–Grand Concourse",
+   "149 St–Hostos",
+   "161 St–Yankee Stadium",
+   "167 St",
+   "170 St",
+   "Mt Eden Av",
+   "176 St",
+   "Burnside Av",
+   "183 St",
+   "Fordham Rd",
+   "Kingsbridge Rd",
+   "Bedford Pk Blvd–Lehman College",
+   "Mosholu Pkwy",
+   "Woodlawn"
+  ]
+ },
+ {
+  "n": 6,
+  "to": "Pelham Bay Park",
+  "stops": [
+   "Brooklyn Bridge–City Hall",
+   "Canal St",
+   "Spring St",
+   "Bleecker St",
+   "Astor Pl",
+   "14 St–Union Sq",
+   "23 St",
+   "28 St",
+   "33 St",
+   "Grand Central–42 St",
+   "51 St",
+   "59 St",
+   "68 St–Hunter College",
+   "77 St",
+   "86 St",
+   "96 St",
+   "103 St",
+   "110 St",
+   "116 St",
+   "125 St",
+   "3 Av–138 St",
+   "Hunts Point Av",
+   "Parkchester",
+   "Castle Hill Av",
+   "Zerega Av",
+   "Westchester Sq–East Tremont Av",
+   "Middletown Rd",
+   "Buhre Av",
+   "Pelham Bay Park"
+  ]
+ }
 ];
+const spacing=480, platform=88, clearance=12, mps=.44704;
+let braking=false,finished=false,arrivalTimer,brakeRate=0;
+function trackEnd(){return (route.stops.length-1)*spacing+platform}
+function stationDisplay(){
+ const index=Math.min(route.stops.length-1,Math.floor(d/spacing)+(d%spacing>=platform?1:0));
+ const phase=finished?'Arrived':braking?'Auto brake':d%spacing<platform?'At':'Next';
+ const label=phase+' · '+(index+1)+'/'+route.stops.length;
+ if($('phase').textContent!==label){
+  $('phase').textContent=label;
+  $('station').textContent=route.stops[index];
+  $('info').classList.toggle('auto',braking||finished)
+ }
+}
+function releaseControls(){
+ for(const k of ['power','brake']){
+  held[k]=false;$(k).classList.remove('on')
+ }
+}
+function advance(seconds){
+ const stop=trackEnd()-clearance;
+ while(seconds>0&&!finished){
+  const step=Math.min(seconds,1/60);
+  seconds-=step;
+  const left=stop-d;
+  let v=speed*mps;
+  // Lock the service brake when the stopping distance reaches the target.
+  if(!braking&&v>0&&left<=Math.max(v*v/7,v*1.2)+v*step){
+   braking=true;releaseControls();brakeRate=v*v/(2*Math.max(.0001,left))
+  }
+  if(braking){
+   const next=Math.max(0,v-brakeRate*step);
+   d+=step*(v+next)/2;speed=next/mps;
+   if(!next||d>=stop-.00001){
+    d=stop;speed=0;finished=true;braking=false;
+    arrivalTimer=setTimeout(()=>{if(finished&&!picker.open)openPicker()},2800)
+   }
+  }else{
+   speed=Math.min(100,Math.max(0,speed+step*(held.brake?-22:held.power?11:0)));
+   d+=speed*mps*step;
+   if(d>=stop){d=stop;speed=0;finished=true;releaseControls();arrivalTimer=setTimeout(openPicker,2800)}
+  }
+ }
+}
 let route=routes[0],started=false;
 const picker=$('picker');
 for(const item of routes){
@@ -129,42 +304,52 @@ for(const item of routes){
  item.express=item.n===7||item.n===6;
  item.name=item.n+(item.express?' Express':' Train');
  const button=document.createElement('button');
- button.innerHTML=routeBadge(item.n)+'<span>'+item.name+'</span><small>'+item.to+'</small>';
+ button.innerHTML=routeBadge(item.n)+'<span>'+item.name+'</span><small>'+item.to+'<br>'+item.stops.length+' stops</small>';
  button.onclick=()=>choose(item);
  $('lines').appendChild(button)
 }
 function choose(item){
+ clearTimeout(arrivalTimer);
+ releaseControls();d=0;speed=0;finished=false;braking=false;
  route=item;started=true;
+ $('trip').textContent='0.00 MI';$('info').hidden=false;stationDisplay();
  document.title=item.name+' • Tyler’s Game Shelf';
  $('change').innerHTML=routeBadge(item.n)+'<span>Change train ▾<small>'+item.to+'</small></span>';
  $('change').setAttribute('aria-label',item.name+' to '+item.to+'. Change train');
  picker.close();last=performance.now();dirty=true;
 }
+function resume(){
+ picker.close();last=performance.now();dirty=true
+}
 function openPicker(){
+ if(picker.open)return;
+ clearTimeout(arrivalTimer);
+ $('heading').textContent=finished?'Arrived at '+route.to+'!':started?'Start a new trip':'Choose your train';
  onblur();
  if(volume){volume.gain.cancelScheduledValues(audio.currentTime);volume.gain.value=0}
- $('exit').textContent=started?'Resume':'‹ Shelf';
+ $('exit').textContent=started&&!finished?'Resume':'‹ Shelf';
  picker.showModal()
 }
-$('exit').onclick=e=>{if(started){e.preventDefault();choose(route)}};
-picker.oncancel=e=>{e.preventDefault();choose(route)};
+$('exit').onclick=e=>{if(started&&!finished){e.preventDefault();resume()}};
+picker.oncancel=e=>{e.preventDefault();if(!started)choose(route);else if(!finished)resume()};
 $('change').onclick=openPicker;
 function scene(){
+ const limit=trackEnd()-d;
  c.drawImage(sky,0,0);
  const mid=w/2,eye=2.45, near=F*eye/(h-Y), bend=z=>.115*F*(Math.sin((d+z)/154)-Math.sin(d/154)-z/154*Math.cos(d/154))*154/z,
  X=(x,z)=>mid+bend(z)+x*F/z, A=(y,z)=>Y+(eye-y)*F/z;
  function strip(x,b,y,z,t,col){poly(col,X(x,z),A(y,z),X(b,z),A(y,z),X(b,t),A(y,t),X(x,t),A(y,t))}
  function beam(x,y,z,u,v,t,r,col){line(X(x,z),A(y,z),X(u,t),A(v,t),Math.max(.6,r*F/z),col)}
  function panel(x,y,u,b,z,col){box(c,X(x,z),A(y+b,z),u*F/z,b*F/z,col)}
- for(let z=360;z>near;){
+ for(let z=Math.min(360,limit);z>near;){
  let t=Math.max(near,z*.958);
  strip(-7,3,-.13,z,t,'#695f50');if((d+z)%960<96||(d+z)%960>312)strip(-27,-6.5,-.12,z,t,'#738540');
  strip(-6.4,2.6,0,z,t,'#82796b');z=t
  }
-  c.imageSmoothingEnabled=false;for(let y=Math.ceil(Y+F*eye/280);y<h*.85;y+=2){
+  c.imageSmoothingEnabled=false;for(let y=Math.ceil(Y+F*eye/Math.min(280,limit));y<h*.85;y+=2){
  let z=F*eye/(y-Y);c.drawImage(stones.canvas,0,Math.floor((d+z)*32)%128,640,2,X(-6.35,z),y,8.9*F/z,2.1)}
   c.imageSmoothingEnabled=true;for(let lane of [-3.9,0]){
- for(let j=Math.ceil((d+115)/.68);j>=0;j--){
+ for(let j=Math.floor((d+Math.min(115,limit)-.3)/.68);j>=0;j--){
  let z=j*.68-d;if(z<near)break;
  c.globalAlpha=1-Math.min(.7,speed/150)*Math.min(1,z/20);
  strip(lane-1.36,lane+1.36,.04,z,z+.29,'#332b29');
@@ -173,15 +358,15 @@ function scene(){
  }
  c.globalAlpha=1;
  for(let x of [lane-.75,lane+.75]){
- for(let z=360;z>near;){
+ for(let z=Math.min(360,limit);z>near;){
  let t=Math.max(near,z*.88);
  strip(x-.09,x+.09,.08,z,t,'#3c3532');
  poly('#554643',X(x,z),A(.07,z),X(x,t),A(.07,t),X(x,t),A(.19,t),X(x,z),A(.19,z));
  strip(x-.055,x+.055,.19,z,t,'#bfc1be');strip(x-.035,x-.013,.19,z,t,'#fffaf0');z=t
  }}
  }
- let front=185-((d*1.8)%1152);
- for(let j=Math.floor((d+350)/4);j>=0;j--){
+ let front=limit<360?-120:185-((d*1.8)%1152);
+ for(let j=Math.min(trackEnd()/4-1,Math.floor((d+350)/4));j>=0;j--){
  let z=j*4-d;if(z<1)break;
  let s=F/z,bridge=j%240>=24&&j%240<=78;
  c.globalAlpha=Math.min(1,(350-z)/190);
@@ -209,7 +394,7 @@ function scene(){
    if(j%10===3){
     panel(2.35,3.07,3.95,.88,z,'#111216');panel(2.35,3.91,3.95,.04,z,'white');
     c.font='bold '+s*.36+'px Arial';c.fillStyle='white';c.textAlign='left';
-    c.fillText(route.stops[Math.floor(j/120)%route.stops.length],X(2.52,z),A(3.38,z),s*3.6)
+    c.fillText(route.stops[Math.floor(j/120)],X(2.52,z),A(3.38,z),s*3.6)
    }
  }
  if(j%40===4&&!bridge&&j%240>=22&&j%240!==124){
@@ -231,6 +416,33 @@ function scene(){
  }}
  }
  c.globalAlpha=1;
+ // Terminal buffer stops, braced steel legs, high-visibility beam and red lamps.
+ if(limit<340){
+  const z=limit-1;
+  for(const x of [0,-3.9]){
+   for(const side of [-1,1]){
+    const u=x+.75*side;
+    beam(u,.15,z-1.7,u,1.18,z,.19,'#262f38');
+    beam(u,.15,z+.8,u,1.18,z,.2,'#435160');
+    panel(u-.12,.12,.24,1.13,z,'#3c454c')
+   }
+   panel(x-1.3,.82,2.6,.65,z,'#191e25');
+   panel(x-1.27,.9,2.54,.49,z,'#ffce36');
+   for(let i=0;i<6;i++){
+    let a=x-1.25+i*.41;
+    poly('#1a2229',X(a,z),A(.9,z),X(a+.2,z),A(.9,z),X(a+.4,z),A(1.39,z),X(a+.2,z),A(1.39,z))
+   }
+   for(let side of [-1,1]){
+    let u=x+side*.95;
+    panel(u-.053,1.46,.106,.5,z,'#212a2e');
+    dot(c,X(u,z),A(1.98,z),.235*F/z,'#14171d');
+    dot(c,X(u,z),A(1.98,z),.16*F/z,'#ff2424');
+    dot(c,X(u,z),A(2.02,z),.08*F/z,'#ffb7a2')
+   }
+   panel(x-.64,1.47,1.28,.65,z,'white');panel(x-.6,1.51,1.2,.57,z,'#bc161f');
+   c.textAlign='center';c.font='bold '+.39*F/z+'px Arial';c.fillStyle='white';c.fillText('STOP',X(x,z),A(1.65,z),1.1*F/z)
+  }
+ }
  for(let x of [0,w]){
  let u=x? -1:1;
  poly('#101820',x,0,x+u*w*.06,0,x+u*w*.022,h,x,h);
@@ -254,6 +466,7 @@ function horn(){
  }}
 $('horn').onclick=horn;
 function hold(k,on){
+ if(braking||finished||picker.open)return;
  if(on){last=performance.now();sound();if(!held[k])speed=Math.max(0,Math.min(100,Math.round(speed)+(k==='power'?1:-1)))}
  held[k]=on;$(k).classList.toggle('on',on);
  if(!held.power&&!held.brake)speed=Math.round(speed);
@@ -277,8 +490,7 @@ let last=0;
 function tick(now){
  let dt=Math.max(0,Math.min(1,(now-last)/1000));last=now;
  if(!picker.open&&!document.hidden&&(dirty||speed||held.power||held.brake)){
- speed=Math.min(100,Math.max(0,speed+dt*(held.brake?-22:held.power?11:0)));
- d+=speed*.44704*dt;
+ advance(dt);stationDisplay();
  if(audio){volume.gain.setTargetAtTime(speed*.00065,audio.currentTime,.06);motor.frequency.value=52+speed*1.55}
  $('trip').textContent=(d/1609.344).toFixed(2)+' MI';scene();gauge();dirty=false
  }
